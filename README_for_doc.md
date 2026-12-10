@@ -781,7 +781,7 @@ CLI 參數  >  環境變數 ALPR_<區塊>__<欄位>  >  config.yaml
 | 422 | 沒有 `file` 欄位 | `file: Field required` |
 | 503 | 模型尚未載入 | `Pipeline 尚未初始化` |
 
-**存檔**：`<output_dir>/<原檔名去掉副檔名>_<job_id 前 8 碼>.json`，例如 `car_3f1c2a9e.json`。
+**存檔**：`<output_dir>/result_<job_id 前 8 碼>.json`，例如 `result_3f1c2a9e.json`（檔名不使用上傳檔名，避免路徑遍歷；原檔名記在 JSON 的 `source_file`）。
 
 #### 9.4.3 `POST /predict/batch`
 
@@ -1040,7 +1040,7 @@ python main.py --serve                                 # 啟動 API Server
 
 | 檔案 | 產生方式 | 內容 |
 |------|----------|------|
-| `outputs/<檔名>_<id8>.json` | `POST /predict`、`main.py --image` | `PredictionOutput` |
+| `outputs/result_<id8>.json` | `POST /predict`、`main.py --image` | `PredictionOutput` |
 | `outputs/batch_<id8>.json` | `POST /predict/batch`、`main.py --folder` | `BatchOutput` |
 | `outputs/eval_<YYYYMMDD_HHMMSS>.json` | `main.py --eval` | `EvalReport` |
 | `outputs/lpr_<YYYY-MM-DD>.log` | 推論 / 評估 / API | log（每天換檔，保留 7 天） |

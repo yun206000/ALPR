@@ -580,7 +580,7 @@ Response `200`（`BatchOutput`）：
 
 ### 其他行為
 
-- 每個辨識**請求**在 `output_dir` 存一份 JSON：`/predict` 存 `<檔名>_<job_id 前 8 碼>.json`，`/predict/batch` 整批存成一份 `batch_<batch_id 前 8 碼>.json`。
+- 每個辨識**請求**在 `output_dir` 存一份 JSON：`/predict` 存 `result_<job_id 前 8 碼>.json`（檔名不使用上傳檔名，避免路徑遍歷；原檔名記在 JSON 的 `source_file`），`/predict/batch` 整批存成一份 `batch_<batch_id 前 8 碼>.json`。
 - `/results` 直接讀 `output_dir` 裡的這些 JSON，server 重啟後仍查得到；刪掉檔案就等於刪掉那筆結果。CLI 辨識（`--image`、`--folder`）存到 `output_dir` 的結果也會列出來，評估報告（`eval_*.json`）不會。
 - 推論在背景執行緒中進行，辨識期間 `/health` 等其他請求仍能立即回應。模型同一時間只跑一個推論，多個請求會依序處理。
 

@@ -77,7 +77,19 @@ def test_predict_single(client, fake_pipeline):
     body = PredictionOutput.model_validate(r.json())
     assert (body.source_file, body.image_width, body.image_height) == ("car.jpg", 320, 240)
     assert body.best_plate().plate_text == "ABC-1234"
-    assert (fake_pipeline.config.output_dir / f"car_{body.job_id[:8]}.json").exists()
+    assert (fake_pipeline.config.output_dir / f"result_{body.job_id[:8]}.json").exists()
+
+
+@pytest.mark.parametrize("name", ["../../evil.jpg", "..\\..\\evil.jpg", "/tmp/evil.jpg", "C:\\evil.jpg"])
+def test_predict_filename_not_used_as_path(client, fake_pipeline, name):
+    """上傳檔名只記錄在 source_file，不會用來組成存檔路徑（Path Traversal 修正）。"""
+    r = client.post("/predict", files={"file": (name, jpg_bytes())}, headers=AUTH)
+    assert r.status_code == 200
+    body = PredictionOutput.model_validate(r.json())
+    out_dir = fake_pipeline.config.output_dir
+    saved = [p.name for p in out_dir.rglob("*.json")]
+    assert saved == [f"result_{body.job_id[:8]}.json"]
+    assert not list(out_dir.parent.rglob("evil*"))
 
 
 @pytest.mark.parametrize("data", [b"", b"not an image"])
@@ -105,7 +117,7 @@ def test_predict_batch_unexpected_error_is_per_file(client, fake_pipeline, monke
     def boom(*a, **k):
         raise RuntimeError("GPU 爆了")
 
-    monkeypatch.setattr(fake_pipeline, "predict", boom)
+    monkeypatch.setattr(fake_pipeline, "predict_image", boom)
     r = client.post("/predict/batch", files=[("files", ("a.jpg", jpg_bytes()))], headers=AUTH)
     assert r.status_code == 200 and r.json()["results"][0]["error"] == "GPU 爆了"
 
@@ -190,7 +202,7 @@ def test_results_lookup_and_listing(client, fake_pipeline):
     single = client.post("/predict", files={"file": ("car.jpg", jpg_bytes())}, headers=AUTH).json()
     batch = client.post("/predict/batch", files=[("files", ("a.jpg", jpg_bytes()))], headers=AUTH).json()
     out_dir = fake_pipeline.config.output_dir
-    os.utime(out_dir / f"car_{single['job_id'][:8]}.json", (1, 1))  # 單張比較舊
+    os.utime(out_dir / f"result_{single['job_id'][:8]}.json", (1, 1))  # 單張比較舊
     (out_dir / "eval_20260101_120000.json").write_text("{}")         # 評估結果，不是辨識結果，不列出
     (out_dir / "broken_0123abcd.json").write_text("not json")        # 最新的檔案但讀取失敗，略過且不佔分頁名額
 

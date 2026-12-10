@@ -85,17 +85,39 @@ class LPRPipeline:
         t_start = time.perf_counter()
 
         # 載入影像
-        if isinstance(source, (str, Path)):
-            path = Path(source)
-            filename = path.name
-            try:
-                img_bgr = load_image_cv2(path)
-            except ValueError as e:
-                return PredictionOutput(source_file=filename, error=str(e))
-        else:
-            img_bgr = source  # 假設傳入 BGR（cv2 格式）
-            filename = source_name or "unknown.jpg"
+        if not isinstance(source, (str, Path)):
+            return self.predict_image(source, source_name=source_name, save_json=save_json)
 
+        path = Path(source)
+        filename = path.name
+        try:
+            img_bgr = load_image_cv2(path)
+        except ValueError as e:
+            return PredictionOutput(source_file=filename, error=str(e))
+        return self._run(img_bgr, filename, save_json, t_start)
+
+    def predict_image(
+        self,
+        img_bgr: np.ndarray,
+        source_name: Optional[str] = None,
+        save_json: bool = False,
+    ) -> PredictionOutput:
+        """
+        對已解碼的影像（BGR ndarray，cv2 格式）執行車牌辨識。
+
+        API 上傳的影像走這裡：不經過任何檔案路徑處理。source_name 只記錄在結果的
+        source_file 欄位，不會用來組成任何檔案路徑（存檔檔名只用伺服器產生的 job_id）。
+        """
+        return self._run(img_bgr, source_name or "unknown.jpg", save_json, time.perf_counter())
+
+    def _run(
+        self,
+        img_bgr: np.ndarray,
+        filename: str,
+        save_json: bool,
+        t_start: float,
+    ) -> PredictionOutput:
+        """偵測 + 辨識的共用流程。"""
         img_rgb = bgr_to_rgb(img_bgr)
         h, w = img_rgb.shape[:2]
 
@@ -210,9 +232,13 @@ class LPRPipeline:
         return self.predict_batch(images, save_json=save_json, batch_output_path=batch_output_path)
 
     def _save_result(self, output: PredictionOutput) -> Path:
-        """將單張辨識結果存為 JSON"""
-        stem = Path(output.source_file).stem
-        out_path = self.config.output_dir / f"{stem}_{output.job_id[:8]}.json"
+        """將單張辨識結果存為 JSON（<output_dir>/result_<job_id 前 8 碼>.json）。
+
+        檔名只用伺服器產生的 job_id，不使用 source_file：source_file 可能來自 API 上傳的
+        檔名（使用者可控制），拿來組路徑會有路徑遍歷（Path Traversal）風險。
+        原始檔名仍保留在 JSON 的 source_file 欄位。
+        """
+        out_path = self.config.output_dir / f"result_{output.job_id[:8]}.json"
         _write_json_atomic(out_path, output.model_dump_json(indent=2))
         logger.debug(f"結果已儲存：{out_path}")
         return out_path

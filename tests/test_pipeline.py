@@ -35,7 +35,7 @@ def test_predict_no_detection(fake_pipeline):
 def test_predict_path_and_save_json(fake_pipeline, tmp_path):
     path = write_jpg(tmp_path / "car.jpg")
     out = fake_pipeline.predict(path, save_json=True)
-    saved = fake_pipeline.config.output_dir / f"car_{out.job_id[:8]}.json"
+    saved = fake_pipeline.config.output_dir / f"result_{out.job_id[:8]}.json"
     assert PredictionOutput.model_validate_json(saved.read_text(encoding="utf-8")) == out
     assert not list(fake_pipeline.config.output_dir.glob("*.tmp"))
 

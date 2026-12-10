@@ -6,7 +6,7 @@ api/server.py — FastAPI REST API 服務。
 token 設定在 config.yaml 的 api.tokens（或環境變數 ALPR_API__TOKENS）。
 
 每個辨識請求在 output_dir 存「一份」JSON，/results 直接讀這些檔案（server 重啟後仍查得到）：
-    POST /predict        → <檔名>_<job_id 前 8 碼>.json（PredictionOutput）
+    POST /predict        → result_<job_id 前 8 碼>.json（PredictionOutput；不使用上傳檔名，避免路徑遍歷）
     POST /predict/batch  → batch_<batch_id 前 8 碼>.json（BatchOutput，整批一份）
 
 上傳限制（config.yaml 的 api 區塊，超過時回 413）：
@@ -237,7 +237,8 @@ async def _predict(pipeline: LPRPipeline, img: np.ndarray, name: str, save_json:
 
     def run() -> PredictionOutput:
         with _inference_lock:
-            return pipeline.predict(source=img, source_name=name, save_json=save_json)
+            # 上傳影像已解碼成 ndarray，走 predict_image：檔名只當作顯示用文字，不碰檔案路徑
+            return pipeline.predict_image(img, source_name=name, save_json=save_json)
 
     return await run_in_threadpool(run)
 
@@ -373,7 +374,8 @@ async def predict_batch(
 
 Record = Union[BatchOutput, PredictionOutput]
 
-# 辨識結果的檔名：<檔名>_<id 前 8 碼>.json、batch_<id 前 8 碼>.json（eval_*.json 等其他檔案不算）
+# 辨識結果的檔名：result_<id 前 8 碼>.json、batch_<id 前 8 碼>.json（eval_*.json 等其他檔案不算；
+# 舊版存的 <檔名>_<id 前 8 碼>.json 也一樣查得到）
 _RECORD_NAME = re.compile(r"^.+_[0-9a-f]{8}\.json$")
 
 

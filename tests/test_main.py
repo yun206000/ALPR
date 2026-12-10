@@ -30,7 +30,7 @@ def test_image(run, capsys, tmp_path, app_config):
     out = run(capsys, "--image", write_jpg(tmp_path / "car.jpg"), "--device", "cpu", "--log-level", "WARNING")
     assert json.loads(out)["plates"][0]["plate_text"] == "ABC-1234"
     assert os.environ["ALPR_DETECTOR__DEVICE"] == os.environ["ALPR_RECOGNIZER__DEVICE"] == "cpu"
-    assert list(app_config.output_dir.glob("car_*.json"))
+    assert list(app_config.output_dir.glob("result_*.json"))
 
 
 def test_image_unreadable_and_no_plate(run, capsys, tmp_path, monkeypatch):
